@@ -36,5 +36,8 @@ if ! mv "$STAGE/$APP" "$TARGET"; then
 fi
 rmdir "$STAGE"
 codesign --verify --deep --strict "$TARGET"
+# Moving the bundle in from staging can leave LaunchServices without a record of it, and the
+# Settings picker only lists registered input methods.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$TARGET"
 "$TARGET/Contents/MacOS/FluentIME" --register
 echo "已安装 ${NAME}。未改变当前输入法。若输入法列表尚未显示，请注销并重新登录。"
