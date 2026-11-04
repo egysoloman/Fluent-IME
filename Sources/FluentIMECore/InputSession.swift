@@ -118,18 +118,41 @@ public final class InputSession {
         var result = rime.composition
         guard keyboard == .pinyin else { return result }
         pinyinPreedit.format(&result, caret: rime.caretPosition)
-        if !typedCase.isEmpty, result.isComposing {
-            let cased = casedRaw(result.rawInput)
-            if cased.lowercased() == result.rawInput.lowercased(), !result.isContinuous {
-                if let existing = result.candidates.firstIndex(where: { $0.text == cased }) {
-                    // The dictionary already knows the word: put it first.
-                    result.candidates.insert(result.candidates.remove(at: existing), at: 0)
-                    result.candidateIndices.insert(result.candidateIndices.remove(at: existing), at: 0)
-                } else {
+        if result.isComposing {
+            let raw = result.rawInput
+            let cased = casedRaw(raw)
+            if !typedCase.isEmpty {
+                result.preedit = restoreCase(in: result.preedit, casedRaw: cased)
+            }
+            if !result.isContinuous {
+                let properNoun = EnglishVocabulary.lookup(raw)
+                if let proper = properNoun {
+                    let rawLower = raw.lowercased()
+                    if let existing = result.candidates.firstIndex(where: { $0.text == proper }) {
+                        result.candidates.remove(at: existing); result.candidateIndices.remove(at: existing)
+                    }
+                    if let existingLower = result.candidates.firstIndex(where: { $0.text == rawLower }) {
+                        result.candidates.remove(at: existingLower); result.candidateIndices.remove(at: existingLower)
+                    }
+                    if proper != rawLower {
+                        result.candidates.insert(Candidate(rawLower), at: 0); result.candidateIndices.insert(-1, at: 0)
+                    }
+                    result.candidates.insert(Candidate(proper), at: 0); result.candidateIndices.insert(-1, at: 0)
+                    result.highlighted = 0
+                } else if !typedCase.isEmpty && cased.lowercased() == raw.lowercased() {
+                    let rawLower = raw.lowercased()
+                    if let existing = result.candidates.firstIndex(where: { $0.text == cased }) {
+                        result.candidates.remove(at: existing); result.candidateIndices.remove(at: existing)
+                    }
+                    if cased != rawLower {
+                        if let existingLower = result.candidates.firstIndex(where: { $0.text == rawLower }) {
+                            result.candidates.remove(at: existingLower); result.candidateIndices.remove(at: existingLower)
+                        }
+                        result.candidates.insert(Candidate(rawLower), at: 0); result.candidateIndices.insert(-1, at: 0)
+                    }
                     result.candidates.insert(Candidate(cased), at: 0); result.candidateIndices.insert(-1, at: 0)
-                    if result.candidates.count > result.pageSize { result.candidates.removeLast(); result.candidateIndices.removeLast() }
+                    result.highlighted = 0
                 }
-                result.highlighted = 0
             }
         }
         if result.isComposing && result.candidates.isEmpty {
@@ -159,6 +182,20 @@ public final class InputSession {
         var letters = Array(raw)
         for (position, key) in typedCase where letters.indices.contains(position) { letters[position] = Character(UnicodeScalar(UInt32(key))!) }
         return String(letters)
+    }
+
+    private func restoreCase(in preedit: String, casedRaw: String) -> String {
+        guard !typedCase.isEmpty else { return preedit }
+        var casedChars = casedRaw.filter { $0.isASCII && $0.isLetter }.makeIterator()
+        var restored = ""
+        for char in preedit {
+            if char.isASCII && char.isLetter, let next = casedChars.next() {
+                restored.append(next)
+            } else {
+                restored.append(char)
+            }
+        }
+        return restored
     }
     private func appendCandidates() {
         let batch = rime.candidates(from: expandedItems.count)
@@ -440,7 +477,7 @@ public final class InputSession {
         let current = composition
         guard current.candidateIndices.indices.contains(index) else { return }
         let absolute = current.candidateIndices[index]
-        if absolute == -1 { finishRaw(); return }
+        if absolute == -1 { finishRaw(with: current.candidates[index].text); return }
         invalidateRanking(); rankingLocked = false
         _ = rime.selectAbsolute(absolute); expandedKey = ""; publish(selectFirst: true)
     }
@@ -477,13 +514,13 @@ public final class InputSession {
     }
     public func cancel() { shift.cancel(); invalidateRanking(); rankingLocked = false; rime.clear(); expandedKey = ""; expandedItems = []; publish() }
     public func finish() { shift.cancel(); lockRanking(); if composition.isComposing { rime.commit() }; publish() }
-    public func finishRaw() {
+    public func finishRaw(with text: String? = nil) {
         shift.cancel()
         resetContext()
         if composition.isComposing {
-            let raw = casedRaw(composition.rawInput)
+            let raw = text ?? casedRaw(composition.rawInput)
             rime.clear(); typedCase = [:]
-            onCommit?(raw)
+            onCommit?(outputText(raw))
         }
         publish()
     }

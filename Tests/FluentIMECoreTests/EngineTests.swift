@@ -546,11 +546,27 @@ final class EngineTests: XCTestCase {
         var committed = ""
         input.onCommit = { committed += $0 }
         _ = input.handle(key("A", code: 0, flags: .shift))
+        XCTAssertEqual(input.composition.preedit, "A")
+        XCTAssertEqual(input.composition.candidates.first?.text, "A")
         for character in "ndroid" { _ = input.handle(key(String(character))) }
         XCTAssertTrue(input.composition.isComposing)
-        XCTAssertEqual(input.composition.candidates.first?.text, "Android")
+        XCTAssertTrue(input.composition.preedit.hasPrefix("An"))
+        XCTAssertEqual(input.composition.candidates[0].text, "Android")
+        XCTAssertEqual(input.composition.candidates[1].text, "android")
         input.choose(0)
         XCTAssertEqual(committed, "Android")
+    }
+
+    func testEnglishProperNounAndAlternativeSelection() throws {
+        let input = try InputSession(engine: XCTUnwrap(Self.engine), options: { InputOptions(learning: false) })
+        var committed = ""
+        input.onCommit = { committed += $0 }
+        for character in "android" { _ = input.handle(key(String(character))) }
+        XCTAssertTrue(input.composition.isComposing)
+        XCTAssertEqual(input.composition.candidates[0].text, "Android")
+        XCTAssertEqual(input.composition.candidates[1].text, "android")
+        input.choose(1)
+        XCTAssertEqual(committed, "android")
     }
 
     func testReturnCommitsRawPinyinAndApplicationShortcutPassesThrough() throws {

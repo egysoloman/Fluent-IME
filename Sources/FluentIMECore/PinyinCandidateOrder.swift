@@ -14,6 +14,8 @@ enum PinyinCandidateOrder {
         let typed = active.lowercased().split(whereSeparator: { $0 == " " || $0 == "'" }).map { normalized(String($0)) }
         // 0 exact, 1 corrected full syllables, 2 initials/prefixes, 3 everything else.
         func rank(_ index: Int) -> Int {
+            let text = candidates[index].text
+            if text.lowercased() == spelling.lowercased() { return 0 }
             let hint = candidates[index].comment
             guard !hint.isEmpty && hint.allSatisfy(isPinyin) else { return 3 }
             if normalized(hint) == spelling { return 0 }
