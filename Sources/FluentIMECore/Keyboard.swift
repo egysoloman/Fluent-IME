@@ -15,11 +15,32 @@ public enum RimeKey {
     public static let end: Int32 = 0xff57
     public static let delete: Int32 = 0xffff
 
-    public static func translate(keyCode: UInt16, characters: String) -> Int32? {
+    /// ANSI key positions. Zhuyin's 大千 layout is positional: while the system Zhuyin
+    /// keyboard layout is active the host reports ㄅㄆㄇ… as characters, so the key is
+    /// recovered from the physical position, which Rime's schema is written against.
+    private static let ansiUnshifted: [UInt16: Character] = [
+        0: "a", 1: "s", 2: "d", 3: "f", 4: "h", 5: "g", 6: "z", 7: "x", 8: "c", 9: "v", 11: "b",
+        12: "q", 13: "w", 14: "e", 15: "r", 16: "y", 17: "t", 18: "1", 19: "2", 20: "3", 21: "4",
+        22: "6", 23: "5", 24: "=", 25: "9", 26: "7", 27: "-", 28: "8", 29: "0", 30: "]", 31: "o",
+        32: "u", 33: "[", 34: "i", 35: "p", 37: "l", 38: "j", 39: "'", 40: "k", 41: ";", 42: "\\",
+        43: ",", 44: "/", 45: "n", 46: "m", 47: ".", 49: " ", 50: "`"]
+    private static let ansiShifted: [Character: Character] = [
+        "1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^", "7": "&", "8": "*", "9": "(", "0": ")",
+        "-": "_", "=": "+", "[": "{", "]": "}", "\\": "|", ";": ":", "'": "\"", ",": "<", ".": ">",
+        "/": "?", "`": "~"]
+
+    public static func translate(keyCode: UInt16, characters: String, positional: Bool = false, shift: Bool = false) -> Int32? {
         let special: [UInt16: Int32] = [51: backspace, 48: tab, 36: enter, 76: enter,
             53: escape, 115: home, 123: left, 126: up, 124: right, 125: down,
             116: pageUp, 121: pageDown, 119: end, 117: delete]
         if let key = special[keyCode] { return key }
+        if positional, let base = ansiUnshifted[keyCode] {
+            let printable = characters.unicodeScalars.count == 1 && (0x20...0x7e).contains(characters.unicodeScalars.first!.value)
+            if !printable {
+                let character = shift ? (ansiShifted[base] ?? Character(base.uppercased())) : base
+                return Int32(character.unicodeScalars.first!.value)
+            }
+        }
         guard characters.unicodeScalars.count == 1, let value = characters.unicodeScalars.first?.value,
               (0x20...0x7e).contains(value) else { return nil }
         return Int32(value)

@@ -39,3 +39,14 @@ final class FluentProductTests: XCTestCase {
         XCTAssertEqual(L10n.zhuyinNames("Welcome to Fluent Pinyin"), "Welcome to Fluent Zhuyin")
     }
 }
+
+final class ZhuyinPositionalKeyTests: XCTestCase {
+    func testZhuyinLayoutCharactersFallBackToPhysicalKeys() {
+        // On the system 大千 layout the host reports ㄙ for the "n" … keys; the key code identifies it.
+        XCTAssertEqual(RimeKey.translate(keyCode: 1, characters: "ㄋ", positional: true), Int32(UInt8(ascii: "s")))
+        XCTAssertEqual(RimeKey.translate(keyCode: 20, characters: "ˇ", positional: true), Int32(UInt8(ascii: "3")))
+        XCTAssertEqual(RimeKey.translate(keyCode: 20, characters: "ˇ", positional: true, shift: true), Int32(UInt8(ascii: "#")))
+        XCTAssertNil(RimeKey.translate(keyCode: 1, characters: "ㄋ"), "Pinyin never guesses keys from positions")
+        XCTAssertEqual(RimeKey.translate(keyCode: 1, characters: "s", positional: true), Int32(UInt8(ascii: "s")))
+    }
+}

@@ -23,6 +23,7 @@ final class FluentInputController: IMKInputController {
         SystemInputModeIndicator.shared.panel.dismiss()
         invalidateAnchor()
         activeClient = sender as? IMKTextInput
+        bindKeyboardLayout()
         if input == nil {
             do { input = try InputSession(engine: Runtime.shared.engine.get(), keyboard: FluentProduct.current.keyboard, options: { Preferences.shared.inputOptions }, ranker: NeuralRuntime.shared.ranker, languageOptions: { Preferences.shared.inputOptions(for: $0) }) }
             catch { NSLog("Fluent IME: %@", error.localizedDescription); return }
@@ -59,6 +60,13 @@ final class FluentInputController: IMKInputController {
         if let input, let client = activeClient, let caret = caretRect(for: client) {
             SystemInputModeIndicator.shared.remember(input: input, caret: caret)
         }
+    }
+
+    /// Fluent 注音 types on the system 大千 layout so the keyboard viewer and keycaps show
+    /// ㄅㄆㄇ…; Fluent 拼音 keeps whatever layout the user has.
+    private func bindKeyboardLayout() {
+        guard FluentProduct.current.keyboard == .zhuyin else { return }
+        activeClient?.overrideKeyboard(withKeyboardNamed: "com.apple.keylayout.ZhuyinBopomofo")
     }
 
     override func recognizedEvents(_ sender: Any!) -> Int {

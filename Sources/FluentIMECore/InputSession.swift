@@ -297,7 +297,7 @@ public final class InputSession {
             return false
         }
         guard isChinese else { return false }
-        guard let key = RimeKey.translate(keyCode: event.keyCode, characters: event.characters ?? "") else { return false }
+        guard let key = RimeKey.translate(keyCode: event.keyCode, characters: event.characters ?? "", positional: keyboard == .zhuyin, shift: flags.contains(.shift)) else { return false }
         if keyboard == .zhuyin { return handleZhuyin(key, flags: flags) }
         let current = composition
         if !current.isComposing { resetContextForEditingKey(key) }
