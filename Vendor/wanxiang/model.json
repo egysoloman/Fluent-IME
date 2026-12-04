@@ -1,9 +1,9 @@
 {
   "name": "wanxiang-lts-zh-hans",
   "source": "https://github.com/amzxyz/rime-wanxiang-data/releases/tag/LTS",
-  "sha256": "e34500ab44626dc039a0641792ecba98ab63307646eb3d29186be56608ffe094",
-  "bytes": 418078764,
+  "sha256": "f01ab9c6343840d5e0a65f1397e1150e6d82a4c4521070a5264dfd7d59fe6aa7",
+  "bytes": 382250028,
   "license": "CC-BY-4.0",
   "author": "AMZ / amzxyz",
-  "retrieved": "2026-11-01"
+  "retrieved": "2026-12-04"
 }
