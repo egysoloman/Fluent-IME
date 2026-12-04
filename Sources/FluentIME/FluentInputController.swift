@@ -86,6 +86,14 @@ final class FluentInputController: IMKInputController {
         // Panel shortcuts take precedence over the composition; pressing one again closes the panel.
         if event.type == .keyDown {
             let preferences = Preferences.shared
+            if preferences.clipboardInsertShortcut?.matches(event) == true,
+               let target = activeClient, let text = NSPasteboard.general.string(forType: .string), !text.isEmpty {
+                emojiPanel.dismiss()
+                input?.finish()
+                target.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+                input?.resetContext()
+                return true
+            }
             for (shortcut, tab) in [(preferences.emojiShortcut, 0), (preferences.clipboardShortcut, EmojiPanelView.clipboardTab)] {
                 guard let shortcut, shortcut.matches(event) else { continue }
                 if emojiPanel.isVisible { emojiPanel.dismiss() } else { showEmoji(tab: tab) }
@@ -108,6 +116,8 @@ final class FluentInputController: IMKInputController {
         else { input?.finish() }
     }
     override func deactivateServer(_ sender: Any!) {
+        // The nonactivating palette can take keyboard focus from the IMK client.
+        // Its own dismissal handlers track app switches and window focus loss.
         modeIndicatorRequest.deactivate()
         SystemInputModeIndicator.shared.panel.dismiss()
         if latinSourceIsSelected { input?.finishRaw() } else { input?.finish() }

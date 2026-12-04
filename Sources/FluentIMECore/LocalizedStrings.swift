@@ -80,6 +80,8 @@ public extension L10n {
     static var clipboardCopy: String { text("clipboard.copy") }
     /// 复制失败，请重试。
     static var clipboardCopyError: String { text("clipboard.copyError") }
+    /// 点击或按回车复制，再按 ⌘V 粘贴。
+    static var clipboardCopyHint: String { text("clipboard.copyHint") }
     /// 24 小时
     static var clipboardDay1: String { text("clipboard.day1") }
     /// 7 天
@@ -98,6 +100,8 @@ public extension L10n {
     static var clipboardEncryptionHint: String { text("clipboard.encryptionHint") }
     /// 1 小时
     static var clipboardHour1: String { text("clipboard.hour1") }
+    /// 输入式粘贴
+    static var clipboardInsertText: String { text("clipboard.insertText") }
     /// 无法读取固定项目，原文件已保留。
     static var clipboardInvalidError: String { text("clipboard.invalidError") }
     /// 文件
@@ -120,8 +124,6 @@ public extension L10n {
     static var clipboardMinutes30: String { text("clipboard.minutes30") }
     /// 更多操作
     static var clipboardMore: String { text("clipboard.more") }
-    /// 点击文本可直接上屏；图片与文件点击复制后按 ⌘V 粘贴。
-    static var clipboardPasteHint: String { text("clipboard.pasteHint") }
     /// 暂停记录
     static var clipboardPause: String { text("clipboard.pause") }
     /// 固定到顶部
@@ -346,6 +348,8 @@ public extension L10n {
     static var keysShift: String { text("keys.shift") }
     /// 打开剪贴板
     static var keysShortcutClipboard: String { text("keys.shortcutClipboard") }
+    /// 直接输入剪贴板文本
+    static var keysShortcutClipboardInsert: String { text("keys.shortcutClipboardInsert") }
     /// 打开表情与符号面板
     static var keysShortcutEmoji: String { text("keys.shortcutEmoji") }
     /// 点击快捷键后按下新的组合键，需包含 ⌃ 或 ⌘。按 Esc 取消，按 Delete 关闭该快捷键。仅在使用 Fluent 输入法时生效。

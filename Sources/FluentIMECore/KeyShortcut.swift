@@ -30,6 +30,7 @@ public struct KeyShortcut: Codable, Equatable {
     private static let labels: [UInt16: String] = [49: "Space", 48: "Tab", 36: "↩", 51: "⌫", 53: "⎋", 123: "←", 124: "→", 125: "↓", 126: "↑"]
 
     public static let emojiDefault = KeyShortcut(keyCode: 14, flags: [.control, .option], key: "E")
+    public static let clipboardInsertDefault = KeyShortcut(keyCode: 9, flags: [.option, .command], key: "V")
     public static let clipboardDefault = KeyShortcut(keyCode: 9, flags: [.control, .option], key: "V")
 }
 

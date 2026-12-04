@@ -259,7 +259,8 @@
 
 "clipboard.kindLink" = "Link";
 
-"clipboard.pasteHint" = "Click text to insert directly; click images or files to copy, then press ⌘V to paste.";
+"clipboard.copyHint" = "Click or press Return to copy, then press ⌘V to paste.";
+"clipboard.insertText" = "Paste as typing";
 
 "clipboard.pinnedHint" = "Unpinned items stay in memory until you quit. Pinned items are saved on this Mac and do not expire.";
 "clipboard.clearHint" = "Clearing removes all history and pinned items without affecting your current system clipboard.";
@@ -462,3 +463,5 @@
 "update.downloadStatus" = "Downloading…";
 "update.ready" = "Updates available";
 "update.historyFailed" = "Could not load update history";
+
+"keys.shortcutClipboardInsert" = "Insert clipboard text";

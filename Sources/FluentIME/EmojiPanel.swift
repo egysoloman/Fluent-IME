@@ -9,6 +9,8 @@ private final class SymbolButton: NSButton {
     var selectionHighlighted = false { didSet { needsDisplay = true } }
     var theme = FluentTheme.current
     private var hovered = false
+    private var hoverObservers: [NSObjectProtocol] = []
+    private var hoverVisibility: NSKeyValueObservation?
     // Each symbol grid owns one hovered tile. Scrolling or rebuilding tracking areas can
     // omit an exit event, so a new entry explicitly releases the previous tile.
     private static let hoverOwners = NSMapTable<NSView, SymbolButton>(keyOptions: .weakMemory, valueOptions: .weakMemory)
@@ -44,6 +46,26 @@ private final class SymbolButton: NSButton {
         }
         guard hovered != value else { return }
         hovered = value; needsDisplay = true
+        hoverVisibility?.invalidate()
+        hoverVisibility = nil
+        hoverObservers.forEach(NotificationCenter.default.removeObserver)
+        hoverObservers.removeAll()
+        if value, let window {
+            // A persistent nonactivating panel can order out without detaching its tiles
+            // or sending mouseExited. Observe only the current hovered tile.
+            hoverVisibility = window.observe(\.isVisible) { [weak self] window, _ in
+                if !window.isVisible { self?.setHovered(false) }
+            }
+            for name in [NSWindow.didResignKeyNotification, NSWindow.willCloseNotification,
+                         NSWindow.didChangeOcclusionStateNotification] {
+                hoverObservers.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] note in
+                    guard let self else { return }
+                    if note.name != NSWindow.didChangeOcclusionStateNotification || self.window?.isVisible != true {
+                        self.setHovered(false)
+                    }
+                })
+            }
+        }
     }
     override func mouseEntered(with event: NSEvent) { setHovered(true) }
     override func mouseExited(with event: NSEvent) { setHovered(false) }
@@ -55,6 +77,15 @@ private final class SymbolButton: NSButton {
         super.viewDidMoveToWindow()
         if window == nil { setHovered(false) }
     }
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow !== window { setHovered(false) }
+        super.viewWillMove(toWindow: newWindow)
+    }
+    override func viewDidHide() {
+        super.viewDidHide()
+        setHovered(false)
+    }
+    deinit { hoverObservers.forEach(NotificationCenter.default.removeObserver) }
     override func draw(_ dirtyRect: NSRect) {
         if hovered || selectionHighlighted || window?.firstResponder === self {
             theme.subtleFillSecondary.setFill()
@@ -267,6 +298,9 @@ final class EmojiPanelView: NSView, NSSearchFieldDelegate {
         }
         return y + ceil(CGFloat(entries.count) / CGFloat(columns)) * height
     }
+    func dismissClipboardMenus() {
+        for (_, card) in clipboardCards { card.dismissActions() }
+    }
     private func reload(resetScroll: Bool = true) {
         let offset = scroll.contentView.bounds.origin
         defer { if !resetScroll { scroll.contentView.scroll(to: NSPoint(x: 0, y: min(offset.y, max(0, document.frame.height - scroll.contentView.bounds.height)))) } }
@@ -320,6 +354,7 @@ final class EmojiPanelView: NSView, NSSearchFieldDelegate {
         return fittedWidth
     }
     private func buildClipboard() -> CGFloat {
+        dismissClipboardMenus()
         clipboardHeader.subviews.forEach { $0.removeFromSuperview() }; clipboardCards = []
         let heading = NSTextField(labelWithString: L10n.clipboardTitle)
         heading.font = IMEFont.font(ofSize: 16, weight: .semibold); heading.textColor = theme.textPrimary
@@ -357,7 +392,12 @@ final class EmojiPanelView: NSView, NSSearchFieldDelegate {
         let entries = clipboard.entries.sorted { $0.isPinned == $1.isPinned ? $0.date > $1.date : $0.isPinned }
         if !entries.contains(where: { $0.id == clipboardSelection }) { clipboardSelection = entries.first?.id }
         for entry in entries {
-            let card = ClipboardCard(entry); card.theme = theme; card.toolTip = L10n.clipboardPasteHint
+            let card = ClipboardCard(entry); card.theme = theme
+            card.toolTip = L10n.clipboardCopyHint
+            if entry.kind == .text, !entry.text.isEmpty {
+                let text = entry.text
+                card.onInsertText = { [weak self] in self?.onInsert?(text) }
+            }
             card.storageBusy = clipboard.isStorageBusy
             card.selectionHighlighted = entry.id == clipboardSelection
             card.frame = NSRect(x: 2, y: cardY, width: 324, height: entry.kind == .files ? 76 : 96)
@@ -371,8 +411,7 @@ final class EmojiPanelView: NSView, NSSearchFieldDelegate {
             card.onSelect = { [weak self, weak card] in
                 self?.clipboardSelection = entry.id
                 for (id, view) in self?.clipboardCards ?? [] { view.selectionHighlighted = id == entry.id }
-                if entry.kind == .text || entry.kind == .link { self?.onInsert?(entry.text) }
-                else { card?.onCopy?() }
+                card?.onCopy?()
             }
             card.onPin = { [weak self] in
                 guard let self else { return }
@@ -461,6 +500,7 @@ private final class SymbolSearchEditor: NSTextView {
 }
 
 final class EmojiPanel: NSPanel, NSWindowDelegate {
+    private static weak var presentedPanel: EmojiPanel?
     let paletteView = EmojiPanelView(frame: NSRect(x: 0, y: 0, width: 360, height: 400))
     private let shadowPanel = CandidateShadowPanel()
     private let searchEditor = SymbolSearchEditor()
@@ -501,6 +541,8 @@ final class EmojiPanel: NSPanel, NSWindowDelegate {
     }
     func present(near anchor: NSRect, tab: Int = 0, onInsert: @escaping (String) -> Void, onDismiss: (() -> Void)? = nil) {
         dismiss()
+        Self.presentedPanel?.dismiss()
+        Self.presentedPanel = self
         insertAction = onInsert; dismissAction = onDismiss
         paletteView.prepare(tab: tab)
         let screen = NSScreen.screens.first { $0.frame.intersects(anchor) } ?? NSScreen.main
@@ -524,8 +566,25 @@ final class EmojiPanel: NSPanel, NSWindowDelegate {
         activationObserver = nil
         orderOut(nil); completion?()
     }
-    override func orderOut(_ sender: Any?) { shadowPanel.orderOut(sender); super.orderOut(sender) }
-    func windowDidResignKey(_ notification: Notification) { if isVisible && !presenting && !paletteView.isChoosingGIF { dismiss() } }
+    override func orderOut(_ sender: Any?) {
+        if Self.presentedPanel === self { Self.presentedPanel = nil }
+        paletteView.dismissClipboardMenus()
+        shadowPanel.orderOut(sender)
+        super.orderOut(sender)
+    }
+    func windowDidResignKey(_ notification: Notification) {
+        guard !presenting, !paletteView.isChoosingGIF else { return }
+        // AppKit can notify the old key window before the menu becomes key.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isVisible, !self.presenting, !self.paletteView.isChoosingGIF else { return }
+            var window = NSApp.keyWindow
+            while let current = window {
+                if current === self { return }
+                window = current.parent
+            }
+            self.dismiss()
+        }
+    }
     func windowWillReturnFieldEditor(_ sender: NSWindow, to client: Any?) -> Any? {
         if let field = client as? NSTextField, field === paletteView.searchField { return searchEditor }
         return nil

@@ -259,7 +259,8 @@
 
 "clipboard.kindLink" = "網頁連結";
 
-"clipboard.pasteHint" = "點一下文字可直接送出；圖片與檔案點一下拷貝後按 ⌘V 貼上。";
+"clipboard.copyHint" = "點一下或按 Return 拷貝，再按 ⌘V 貼上。";
+"clipboard.insertText" = "輸入式貼上";
 
 "clipboard.pinnedHint" = "一般記錄只保存在記憶體，結束後清空；釘選項目保存在本機，不會到期。";
 "clipboard.clearHint" = "全部清除會移除所有歷史與釘選記錄，但不會影響目前系統剪貼簿。";
@@ -462,3 +463,5 @@
 "update.downloadStatus" = "正在下載…";
 "update.ready" = "有可用更新";
 "update.historyFailed" = "無法讀取更新記錄";
+
+"keys.shortcutClipboardInsert" = "直接輸入剪貼簿文字";

@@ -316,13 +316,22 @@ final class SettingsWindowController: NSWindowController, NSSearchFieldDelegate 
         if let shortcutMonitor { NSEvent.removeMonitor(shortcutMonitor) }
     }
     // MARK: Panel shortcuts
-    private enum ShortcutSlot { case emoji, clipboard }
+    private enum ShortcutSlot: CaseIterable {
+        case emoji, clipboard, clipboardInsert
+        var preference: ReferenceWritableKeyPath<Preferences, KeyShortcut?> {
+            switch self {
+            case .emoji: return \.emojiShortcut
+            case .clipboard: return \.clipboardShortcut
+            case .clipboardInsert: return \.clipboardInsertShortcut
+            }
+        }
+    }
     private var recordingShortcut: ShortcutSlot?
     private var shortcutMonitor: Any?
     private var shortcutStatus = ""
     private func shortcutRow(_ title: String, slot: ShortcutSlot, y: CGFloat) {
         _ = label(title, y: y + 6, width: 300)
-        let current = slot == .emoji ? Preferences.shared.emojiShortcut : Preferences.shared.clipboardShortcut
+        let current = Preferences.shared[keyPath: slot.preference]
         let value = recordingShortcut == slot ? L10n.keysShortcutRecording : current?.display ?? L10n.keysShortcutOff
         let button = action(value, x: 320, y: y, width: 200, role: recordingShortcut == slot ? .primary : .standard) { [weak self] in self?.recordShortcut(slot) }
         button.setAccessibilityLabel(title + ", " + value)
@@ -345,20 +354,21 @@ final class SettingsWindowController: NSWindowController, NSSearchFieldDelegate 
         let preferences = Preferences.shared
         switch event.keyCode {
         case 53: break
-        case 51, 117: if slot == .emoji { preferences.emojiShortcut = nil } else { preferences.clipboardShortcut = nil }
+        case 51, 117: preferences[keyPath: slot.preference] = nil
         default:
             guard let shortcut = KeyShortcut(event: event) else { break }
-            let other = slot == .emoji ? preferences.clipboardShortcut : preferences.emojiShortcut
+            let other = ShortcutSlot.allCases.filter { $0 != slot }.compactMap { preferences[keyPath: $0.preference] }
+                .first { $0.keyCode == shortcut.keyCode && $0.flags == shortcut.flags }
             if let conflict = ShortcutValidator.conflict(for: shortcut, other: other, system: ShortcutValidator.systemShortcuts()) {
                 shortcutStatus = Self.message(for: conflict, shortcut: shortcut)
-            } else if slot == .emoji { preferences.emojiShortcut = shortcut } else { preferences.clipboardShortcut = shortcut }
+            } else { preferences[keyPath: slot.preference] = shortcut }
         }
         buildPage(); layout()
     }
     /// A saved shortcut can become taken later, when a macOS shortcut is assigned to it.
     private func currentShortcutConflict() -> String {
         let preferences = Preferences.shared, system = ShortcutValidator.systemShortcuts()
-        for shortcut in [preferences.emojiShortcut, preferences.clipboardShortcut].compactMap({ $0 }) {
+        for shortcut in ShortcutSlot.allCases.compactMap({ preferences[keyPath: $0.preference] }) {
             if let conflict = ShortcutValidator.conflict(for: shortcut, other: nil, system: system) { return Self.message(for: conflict, shortcut: shortcut) }
         }
         return ""
@@ -684,13 +694,14 @@ final class SettingsWindowController: NSWindowController, NSSearchFieldDelegate 
             _ = label(L10n.keysShortcutsTitle, y: 740, size: 20)
             shortcutRow(L10n.keysShortcutEmoji, slot: .emoji, y: 788)
             shortcutRow(L10n.keysShortcutClipboard, slot: .clipboard, y: 840)
+            shortcutRow(L10n.keysShortcutClipboardInsert, slot: .clipboardInsert, y: 892)
             let status = shortcutStatus.isEmpty ? currentShortcutConflict() : shortcutStatus
-            if !status.isEmpty { paragraph(status, y: 892, height: 40) }
-            paragraph(L10n.keysShortcutHint, y: status.isEmpty ? 892 : 936, height: 40)
-            _ = action(L10n.keysShortcutReset, y: status.isEmpty ? 946 : 990, width: 200) { [weak self] in
+            if !status.isEmpty { paragraph(status, y: 944, height: 40) }
+            paragraph(L10n.keysShortcutHint, y: status.isEmpty ? 944 : 988, height: 40)
+            _ = action(L10n.keysShortcutReset, y: status.isEmpty ? 998 : 1042, width: 200) { [weak self] in
                 self?.recordingShortcut = nil; self?.shortcutStatus = ""; Preferences.shared.resetShortcuts(); self?.buildPage(); self?.layout()
             }
-            documentHeight = status.isEmpty ? 1020 : 1064
+            documentHeight = status.isEmpty ? 1072 : 1116
         case .appearance:
             choice(L10n.appearanceInterfaceLanguage, y: 0, options: [("system", L10n.appearanceSystem), ("zh-Hans", L10n.languageSimplified), ("zh-Hant", L10n.languageTraditional), ("en", L10n.languageEnglish)], selected: p.interfaceLanguage) { p.interfaceLanguage = $0 }
             _ = label(L10n.appearanceInterfaceLanguageHint, y: 84, size: 13, secondary: true)

@@ -259,7 +259,8 @@
 
 "clipboard.kindLink" = "网页链接";
 
-"clipboard.pasteHint" = "点击文本可直接上屏；图片与文件点击复制后按 ⌘V 粘贴。";
+"clipboard.copyHint" = "点击或按回车复制，再按 ⌘V 粘贴。";
+"clipboard.insertText" = "输入式粘贴";
 
 "clipboard.pinnedHint" = "普通记录只保存在内存，退出后清空；固定项目保存在本机，不会过期。";
 "clipboard.clearHint" = "清空操作会移除所有历史与固定记录，但不会影响当前系统剪贴板。";
@@ -462,3 +463,5 @@
 "update.downloadStatus" = "正在下载…";
 "update.ready" = "有可用更新";
 "update.historyFailed" = "无法读取更新记录";
+
+"keys.shortcutClipboardInsert" = "直接输入剪贴板文本";

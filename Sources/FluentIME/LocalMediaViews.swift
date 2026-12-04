@@ -94,6 +94,7 @@ final class ClipboardCard: NSView {
     var selectionHighlighted = false { didSet { applyTheme() } }
     var onSelect: (() -> Void)?
     var onCopy: (() -> Void)?
+    var onInsertText: (() -> Void)?
     var onPin: (() -> Void)?
     var onRemove: (() -> Void)?
     var theme = FluentTheme.current { didSet { applyTheme() } }
@@ -125,12 +126,22 @@ final class ClipboardCard: NSView {
         pin.theme = theme; pin.image = IMEGlyph.pin.image(color: body.entry.isPinned ? theme.accent : theme.textSecondary)
     }
     private func menuItems() -> [FluentMenuItem] {
-        [FluentMenuItem(id: "copy", L10n.clipboardCopy) { [weak self] in self?.onCopy?() },
+        var items = [FluentMenuItem(id: "copy", L10n.clipboardCopy) { [weak self] in self?.onCopy?() }]
+        if onInsertText != nil {
+            items.append(FluentMenuItem(id: "insertText", L10n.clipboardInsertText) { [weak self] in self?.onInsertText?() })
+        }
+        items.append(contentsOf: [
          FluentMenuItem(id: "pin", body.entry.isPinned ? L10n.clipboardUnpin : L10n.clipboardPin) { [weak self] in self?.onPin?() },
-         FluentMenuItem(id: "delete", L10n.clipboardDeleteEntry) { [weak self] in self?.onRemove?() }]
+         FluentMenuItem(id: "delete", L10n.clipboardDeleteEntry) { [weak self] in self?.onRemove?() }])
+        return items
+    }
+    func dismissActions() {
+        flyout?.dismiss(animated: false)
+        flyout = nil
     }
     private func showActions() {
         guard !storageBusy else { return }
+        dismissActions()
         flyout = FluentMenuFlyout(items: menuItems(), theme: theme, matchesAnchorWidth: false)
         flyout?.present(relativeTo: more)
     }

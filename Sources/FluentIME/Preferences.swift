@@ -50,6 +50,10 @@ final class Preferences {
         get { shortcut("clipboardShortcut", default: .clipboardDefault) }
         set { setShortcut(newValue, for: "clipboardShortcut") }
     }
+    var clipboardInsertShortcut: KeyShortcut? {
+        get { shortcut("clipboardInsertShortcut", default: .clipboardInsertDefault) }
+        set { setShortcut(newValue, for: "clipboardInsertShortcut") }
+    }
     private func shortcut(_ key: String, default value: KeyShortcut) -> KeyShortcut? {
         guard let stored = defaults.object(forKey: key) else { return value }
         guard let data = stored as? Data else { return nil }
@@ -59,7 +63,8 @@ final class Preferences {
         defaults.set(value.flatMap { try? JSONEncoder().encode($0) } ?? "off" as Any, forKey: key); notify()
     }
     func resetShortcuts() {
-        defaults.removeObject(forKey: "emojiShortcut"); defaults.removeObject(forKey: "clipboardShortcut"); notify()
+        defaults.removeObject(forKey: "emojiShortcut"); defaults.removeObject(forKey: "clipboardShortcut")
+        defaults.removeObject(forKey: "clipboardInsertShortcut"); notify()
     }
     var shiftSwitch: Bool {
         get { defaults.object(forKey: "shiftSwitch") as? Bool ?? true }
