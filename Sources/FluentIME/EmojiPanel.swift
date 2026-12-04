@@ -574,14 +574,11 @@ final class EmojiPanel: NSPanel, NSWindowDelegate {
     }
     func windowDidResignKey(_ notification: Notification) {
         guard !presenting, !paletteView.isChoosingGIF else { return }
-        // AppKit can notify the old key window before the menu becomes key.
+        // FluentKit attaches its menu before transferring key focus. A nonactivating
+        // panel's child can be visible even when NSApp does not report a key window.
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.isVisible, !self.presenting, !self.paletteView.isChoosingGIF else { return }
-            var window = NSApp.keyWindow
-            while let current = window {
-                if current === self { return }
-                window = current.parent
-            }
+            guard let self, self.isVisible, !self.isKeyWindow, !self.presenting, !self.paletteView.isChoosingGIF else { return }
+            if self.childWindows?.contains(where: { $0 !== self.shadowPanel && $0.isVisible }) == true { return }
             self.dismiss()
         }
     }
